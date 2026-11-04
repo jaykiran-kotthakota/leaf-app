@@ -2,7 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState } from 'react-native';
 import { repo } from './repo';
 import { createSaver } from './saver';
-import { makeNote } from '../core/model';
+import { makeNote, deviceTz } from '../core/model';
+import { taskAlerts, syncTaskNotifications } from '../notify/tasks';
+import { adapter } from '../notify/adapter';
 
 const NotesContext = createContext(null);
 export const useNotes = () => useContext(NotesContext);
@@ -30,6 +32,16 @@ export function NotesProvider({ children }) {
       sub.remove();
     };
   }, [refresh, saver]);
+
+  // Keep OS notifications in step with dated checklist items whenever notes change.
+  useEffect(() => {
+    if (!notes) return;
+    const alerts = taskAlerts(notes, new Date(), deviceTz());
+    (async () => {
+      if (alerts.length && !(await adapter.ensurePermission())) return;
+      await syncTaskNotifications(adapter, alerts);
+    })().catch(() => {});
+  }, [notes]);
 
   const value = useMemo(() => ({
     notes: notes || [],
