@@ -36,6 +36,12 @@
         }
       ]
     ],
-    "scheme": "leaf"
+    "scheme": "leaf",
+    "extra": {
+      "eas": {
+        "projectId": "d9518269-9be3-4669-9492-d076a9035e6b"
+      }
+    },
+    "owner": "jaykiran-kotthakota"
   }
 }
