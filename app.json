@@ -1,29 +1,41 @@
 {
   "expo": {
-    "name": "leaf-notes",
+    "name": "Leaf",
     "slug": "leaf-notes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.prognoslabs.leaf"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F4F2EC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "ai.prognoslabs.leaf"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Leaf",
+      "themeColor": "#4F6B4A",
+      "backgroundColor": "#F4F2EC"
     },
     "plugins": [
       "expo-font",
       "expo-asset",
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#4F6B4A"
+        }
+      ]
+    ],
+    "scheme": "leaf"
   }
 }

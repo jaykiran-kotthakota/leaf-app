@@ -6,6 +6,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { useNotes } from '../data/NotesContext';
 import { applyChange, toggleTask } from '../core/edit';
 import { deriveTitle } from '../core/derive';
+import { pinAll } from '../core/dates';
+import { deviceTz } from '../core/model';
 import MarkdownView from '../components/MarkdownView';
 
 function confirm(title, msg, onYes) {
@@ -32,20 +34,35 @@ export default function EditorScreen({ navigation, route }) {
 
   useEffect(() => {
     if (!isNew) api.patch(note.id, { openedAt: new Date().toISOString() });
-    // Leaving the editor writes immediately, so nothing typed is ever lost.
-    const off = navigation.addListener?.('beforeRemove', () => api.flush());
+    // Leaving the editor pins any relative due dates and writes immediately, so nothing is lost.
+    const off = navigation.addListener?.('beforeRemove', () => {
+      pinAndFlush();
+    });
     return off;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const commit = (text) => {
+    latest.current = text;
     setBody(text);
     if (isNew && !text.trim() && !note.body) return;
     // The user clearing their own note in the editor is intentional, so it may overwrite (unlike sync).
     api.edit({ ...note, body: text, pinned }, { force: !text.trim() });
   };
 
+  const latest = useRef(note.body);
+  const pinAndFlush = () => {
+    const pinned = pinAll(latest.current, new Date(), deviceTz());
+    if (pinned !== latest.current) commit(pinned);
+    return api.flush();
+  };
+
   const onChangeText = (next) => {
     const res = applyChange(body, next, cursor.current);
+    // A finished line (Enter pressed) gets its "tomorrow 5pm" frozen into a fixed date.
+    if (res.text.split('\n').length > body.split('\n').length) {
+      const editingLine = res.text.slice(0, res.cursor ?? cursor.current).split('\n').length - 1;
+      res.text = pinAll(res.text, new Date(), deviceTz(), editingLine);
+    }
     commit(res.text);
     if (res.cursor != null) {
       cursor.current = res.cursor;
@@ -99,7 +116,7 @@ export default function EditorScreen({ navigation, route }) {
               setSelection(undefined);
             }}
             onChangeText={onChangeText}
-            onBlur={() => api.flush()}
+            onBlur={pinAndFlush}
             placeholder={'Start typing…\n\nTips: "- " makes a list, "[] " a checkbox, #tags organise.'}
             placeholderTextColor={colors.textFaint}
             textAlignVertical="top"

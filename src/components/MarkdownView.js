@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
+import { formatDueToken } from '../core/dates';
 
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const TASK = /^(\s*)[-*]\s+\[( |x|X)\]\s+(.*)$/;
@@ -13,7 +14,12 @@ function Inline({ text, style }) {
   const { colors, fonts } = useTheme();
   // **bold** and #tags; everything else is plain text.
   const parts = [];
-  text.split(/(\*\*[^*]+\*\*)/g).forEach((chunk, i) => {
+  text.split(/(\*\*[^*]+\*\*|@\d{4}-\d{2}-\d{2} \d{2}:\d{2})/g).forEach((chunk, i) => {
+    const due = chunk.match(/^@(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/);
+    if (due) {
+      parts.push(<Text key={`d${i}`} style={{ color: colors.accent, fontFamily: fonts.sansMedium, fontSize: 14 }}>{`  ⏰ ${formatDueToken(due[1], due[2])}`}</Text>);
+      return;
+    }
     if (/^\*\*[^*]+\*\*$/.test(chunk)) {
       parts.push(<Text key={`b${i}`} style={{ fontFamily: fonts.sansSemi }}>{chunk.slice(2, -2)}</Text>);
       return;

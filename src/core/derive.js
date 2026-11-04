@@ -1,4 +1,5 @@
 import { parseQuickAdd } from './parse';
+import { DUE_TOKEN_RE } from './dates';
 
 const TITLE_MAX = 80;
 const TASK_RE = /^\s*[-*]\s+\[( |x|X)\]\s+(.*)$/;
@@ -10,7 +11,13 @@ const stripCode = (body) => body.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n
 export function deriveTitle(body) {
   const line = (body || '').split('\n').find((l) => l.trim());
   if (!line) return '';
-  return line.replace(/^\s*(#{1,6}\s+|[-*]\s+\[[ xX]\]\s+|[-*]\s+|\d+\.\s+)/, '').trim().slice(0, TITLE_MAX);
+  return line
+    .replace(/^\s*(#{1,6}\s+|[-*]\s+\[[ xX]\]\s+|[-*]\s+|\d+\.\s+)/, '')
+    .replace(TAG_RE, '$1')
+    .replace(DUE_TOKEN_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, TITLE_MAX);
 }
 
 function tagMatches(body) {
@@ -40,6 +47,12 @@ export function deriveTasks(body, now, tz) {
     if (!m) return;
     const text = m[2].trim();
     const done = m[1] !== ' ';
+    const pinned = text.match(DUE_TOKEN_RE);
+    if (pinned) {
+      tasks.push({ line, text, title: text.replace(DUE_TOKEN_RE, '').trim(), done, dueLocal: `${pinned[1]}T${pinned[2]}` });
+      return;
+    }
+    // Unpinned (still being typed, or imported): read relative to now; the editor pins it when the line is finished.
     const parsed = done ? null : parseQuickAdd(text, now, tz);
     tasks.push({ line, text, title: parsed ? parsed.title : text, done, dueLocal: parsed ? parsed.dueLocal : null });
   });

@@ -15,7 +15,7 @@ export function relativeTime(iso, now = new Date()) {
 
 // Preview = body after the title line, with markdown markers stripped.
 const preview = (body) => body.split('\n').filter((l) => l.trim()).slice(1).join(' ')
-  .replace(/[-*]\s+\[[ xX]\]\s+/g, '☐ ').replace(/^#+\s+|[-*]\s+/g, '').slice(0, 160);
+  .replace(/[-*]\s+\[[xX]\]\s+/g, '☑ ').replace(/[-*]\s+\[ \]\s+/g, '☐ ').replace(/@(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}/g, '📅').replace(/^#+\s+|[-*]\s+/g, '').slice(0, 160);
 
 export default function NoteRow({ note, snippet, onPress }) {
   const { colors, fonts } = useTheme();
