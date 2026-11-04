@@ -4,6 +4,9 @@ const MAX_TIMEOUT = 2 ** 31 - 1;
 const supported = () => typeof window !== 'undefined' && 'Notification' in window;
 
 export const adapter = {
+  async hasPermission() {
+    return supported() && Notification.permission === 'granted';
+  },
   async ensurePermission() {
     if (!supported()) return false;
     if (Notification.permission === 'granted') return true;

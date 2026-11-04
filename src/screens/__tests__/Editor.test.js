@@ -47,3 +47,10 @@ test('pressing Enter after a dated task pins the date and continues the list', a
   const last = mockApi.edit.mock.calls.at(-1)[0].body;
   expect(last).toMatch(/^- \[ \] call bank @\d{4}-\d{2}-\d{2} 17:00\n- \[ \] $/);
 });
+
+test('a new note pinned before typing keeps the pin on first save', async () => {
+  const { getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: {} }} />);
+  await fireEvent.press(getByLabelText('Pin note'));
+  await fireEvent.changeText(getByLabelText('Note text'), 'idea');
+  expect(mockApi.edit).toHaveBeenLastCalledWith(expect.objectContaining({ body: 'idea', pinned: true }), expect.anything());
+});

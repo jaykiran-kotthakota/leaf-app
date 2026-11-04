@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { repo } from './repo';
 import { createSaver } from './saver';
 import { makeNote, deviceTz } from '../core/model';
-import { taskAlerts, syncTaskNotifications } from '../notify/tasks';
+import { taskAlerts, syncIfAllowed } from '../notify/tasks';
 import { adapter } from '../notify/adapter';
 
 const NotesContext = createContext(null);
@@ -36,11 +36,7 @@ export function NotesProvider({ children }) {
   // Keep OS notifications in step with dated checklist items whenever notes change.
   useEffect(() => {
     if (!notes) return;
-    const alerts = taskAlerts(notes, new Date(), deviceTz());
-    (async () => {
-      if (alerts.length && !(await adapter.ensurePermission())) return;
-      await syncTaskNotifications(adapter, alerts);
-    })().catch(() => {});
+    syncIfAllowed(adapter, taskAlerts(notes, new Date(), deviceTz())).catch(() => {});
   }, [notes]);
 
   const value = useMemo(() => ({
@@ -57,6 +53,9 @@ export function NotesProvider({ children }) {
     restore: (id, at) => repo.restore(id, at),
     revisions: (id) => repo.revisions(id),
     importMany: (list) => repo.importMany(list),
+    askNotificationPermission: async () => {
+      if (await adapter.ensurePermission()) await syncIfAllowed(adapter, taskAlerts(notes || [], new Date(), deviceTz()));
+    },
     updateSettings: async (p) => {
       await repo.saveSettings(p);
       refresh();

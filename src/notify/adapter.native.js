@@ -5,6 +5,9 @@ Notifications.setNotificationHandler({
 });
 
 export const adapter = {
+  async hasPermission() {
+    return (await Notifications.getPermissionsAsync()).granted;
+  },
   async ensurePermission() {
     const cur = await Notifications.getPermissionsAsync();
     if (cur.granted) return true;

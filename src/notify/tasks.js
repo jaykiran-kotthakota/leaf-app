@@ -49,3 +49,9 @@ export async function syncTaskNotifications(adapter, alerts) {
   for (const a of fresh) await adapter.schedule(a).catch(() => {});
   return { scheduled: fresh.length, cancelled: stale.length };
 }
+
+/** Background sync: only schedules when permission was already granted (never prompts). */
+export async function syncIfAllowed(adapter, alerts) {
+  if (!(await adapter.hasPermission())) return { scheduled: 0, cancelled: 0 };
+  return syncTaskNotifications(adapter, alerts);
+}

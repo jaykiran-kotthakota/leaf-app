@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useNotes } from '../data/NotesContext';
 import { applyChange, toggleTask } from '../core/edit';
 import { deriveTitle } from '../core/derive';
-import { pinAll } from '../core/dates';
+import { pinAll, onEnterPin } from '../core/dates';
 import { deviceTz } from '../core/model';
 import MarkdownView from '../components/MarkdownView';
 
@@ -27,6 +27,7 @@ export default function EditorScreen({ navigation, route }) {
   const note = useRef(api.notes.find((n) => n.id === id) || api.newNote()).current;
   const [body, setBody] = useState(note.body);
   const [pinned, setPinned] = useState(note.pinned);
+  const pinnedRef = useRef(note.pinned);
   const [reading, setReading] = useState(false);
   const [selection, setSelection] = useState(undefined);
   const cursor = useRef(note.body.length);
@@ -46,22 +47,26 @@ export default function EditorScreen({ navigation, route }) {
     setBody(text);
     if (isNew && !text.trim() && !note.body) return;
     // The user clearing their own note in the editor is intentional, so it may overwrite (unlike sync).
-    api.edit({ ...note, body: text, pinned }, { force: !text.trim() });
+    // Existing notes only take the body (repo merges); a new note's first write carries the pin state.
+    api.edit({ ...note, body: text, pinned: pinnedRef.current }, { force: !text.trim() });
   };
 
   const latest = useRef(note.body);
   const pinAndFlush = () => {
     const pinned = pinAll(latest.current, new Date(), deviceTz());
     if (pinned !== latest.current) commit(pinned);
+    // Ask for notification permission only after a note with a dated task is finished, never mid-typing.
+    if (/@\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(pinned)) api.askNotificationPermission();
     return api.flush();
   };
 
   const onChangeText = (next) => {
     const res = applyChange(body, next, cursor.current);
     // A finished line (Enter pressed) gets its "tomorrow 5pm" frozen into a fixed date.
-    if (res.text.split('\n').length > body.split('\n').length) {
-      const editingLine = res.text.slice(0, res.cursor ?? cursor.current).split('\n').length - 1;
-      res.text = pinAll(res.text, new Date(), deviceTz(), editingLine);
+    if (res.cursor != null) {
+      const pinned = onEnterPin(res.text, res.cursor, new Date(), deviceTz());
+      res.text = pinned.text;
+      res.cursor = pinned.cursor;
     }
     commit(res.text);
     if (res.cursor != null) {
@@ -71,6 +76,7 @@ export default function EditorScreen({ navigation, route }) {
   };
 
   const togglePin = () => {
+    pinnedRef.current = !pinned;
     setPinned(!pinned);
     if (!isNew || body.trim()) api.patch(note.id, { pinned: !pinned });
   };

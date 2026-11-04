@@ -31,3 +31,14 @@ export function formatDueToken(date, time) {
   const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   return `${day}, ${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
+
+/**
+ * After Enter: pin the line that was just finished (the one above the cursor) and keep the cursor
+ * on the new line, shifted by however much pinning shortened or lengthened the text before it.
+ */
+export function onEnterPin(text, cursor, now, tz) {
+  const finished = text.slice(0, cursor).split('\n').length - 2;
+  if (finished < 0) return { text, cursor };
+  const pinned = pinLine(text, finished, now, tz);
+  return { text: pinned, cursor: cursor + (pinned.length - text.length) };
+}

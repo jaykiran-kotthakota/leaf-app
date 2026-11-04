@@ -4,6 +4,8 @@ import { MAX_REVISIONS, shouldSnapshot, isDestructive } from '../core/revisions'
 const NOTES = 'leaf.notes';
 const SETTINGS = 'leaf.settings';
 const revKey = (id) => `leaf.revisions.${id}`;
+// Android AsyncStorage rows are ~2 MB max; keep each note's history well under that.
+const MAX_REVISION_BYTES = 1_000_000;
 
 export const DEFAULT_SETTINGS = { openToCapture: true };
 
@@ -32,7 +34,9 @@ export function createRepo(storage = AsyncStorage) {
   const pushRevision = async (id, body, now, force = false) => {
     const revs = await read(revKey(id), []);
     if (!force && !shouldSnapshot(revs[revs.length - 1] || null, body, now)) return;
-    await write(revKey(id), [...revs, { at: now.toISOString(), body }].slice(-MAX_REVISIONS));
+    const kept = [...revs, { at: now.toISOString(), body }].slice(-MAX_REVISIONS);
+    while (kept.length > 1 && JSON.stringify(kept).length > MAX_REVISION_BYTES) kept.shift();
+    await write(revKey(id), kept);
   };
 
   return {
@@ -52,7 +56,8 @@ export function createRepo(storage = AsyncStorage) {
         const map = await read(NOTES, {});
         const prev = map[note.id];
         if (prev && !force && isDestructive(prev.body, note.body)) return { saved: false, reason: 'destructive' };
-        map[note.id] = { ...note, updatedAt: now.toISOString() };
+        // Body saves never overwrite metadata (pin/archive/openedAt) changed since the caller's snapshot.
+        map[note.id] = prev ? { ...prev, body: note.body, updatedAt: now.toISOString() } : { ...note, updatedAt: now.toISOString() };
         await write(NOTES, map);
         await pushRevision(note.id, note.body, now);
         return { saved: true };
@@ -89,6 +94,7 @@ export function createRepo(storage = AsyncStorage) {
         const map = await read(NOTES, {});
         map[id] = { id, deleted: true, body: '', updatedAt: new Date().toISOString() };
         await write(NOTES, map);
+        await storage.removeItem?.(revKey(id));
       });
       emit([id]);
     },
