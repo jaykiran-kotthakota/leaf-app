@@ -37,7 +37,7 @@ export function NotesProvider({ children }) {
     settings,
     newNote: (fields) => makeNote(fields),
     /** Debounced save while typing. */
-    edit: (note) => saver.schedule(note),
+    edit: (note, opts) => saver.schedule(note, opts),
     flush: () => saver.flush(),
     saveNow: (note, opts) => repo.save(note, opts),
     patch: (id, fields) => repo.patch(id, fields),

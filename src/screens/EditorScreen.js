@@ -1,10 +1,119 @@
-import React from 'react';
-import { Screen, Title } from '../components/ui';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, TextInput, Pressable, ScrollView, StyleSheet, Platform, Share, KeyboardAvoidingView, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../theme/ThemeContext';
+import { useNotes } from '../data/NotesContext';
+import { applyChange, toggleTask } from '../core/edit';
+import { deriveTitle } from '../core/derive';
+import MarkdownView from '../components/MarkdownView';
 
-export default function EditorScreen() {
+function confirm(title, msg, onYes) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}\n\n${msg}`)) onYes();
+    return;
+  }
+  Alert.alert(title, msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onYes }]);
+}
+
+export default function EditorScreen({ navigation, route }) {
+  const { colors, fonts } = useTheme();
+  const insets = useSafeAreaInsets();
+  const api = useNotes();
+  const id = route?.params?.id;
+  // A new note gets its id up front but is only written once something is typed.
+  const note = useRef(api.notes.find((n) => n.id === id) || api.newNote()).current;
+  const [body, setBody] = useState(note.body);
+  const [pinned, setPinned] = useState(note.pinned);
+  const [reading, setReading] = useState(false);
+  const [selection, setSelection] = useState(undefined);
+  const cursor = useRef(note.body.length);
+  const isNew = !id;
+
+  useEffect(() => {
+    if (!isNew) api.patch(note.id, { openedAt: new Date().toISOString() });
+    // Leaving the editor writes immediately, so nothing typed is ever lost.
+    const off = navigation.addListener?.('beforeRemove', () => api.flush());
+    return off;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const commit = (text) => {
+    setBody(text);
+    if (isNew && !text.trim() && !note.body) return;
+    // The user clearing their own note in the editor is intentional, so it may overwrite (unlike sync).
+    api.edit({ ...note, body: text, pinned }, { force: !text.trim() });
+  };
+
+  const onChangeText = (next) => {
+    const res = applyChange(body, next, cursor.current);
+    commit(res.text);
+    if (res.cursor != null) {
+      cursor.current = res.cursor;
+      setSelection({ start: res.cursor, end: res.cursor });
+    }
+  };
+
+  const togglePin = () => {
+    setPinned(!pinned);
+    if (!isNew || body.trim()) api.patch(note.id, { pinned: !pinned });
+  };
+
+  const del = () => confirm('Delete note?', 'You can still restore it from History until it syncs.', async () => {
+    await api.flush();
+    await api.remove(note.id);
+    navigation.goBack();
+  });
+
+  const tool = (icon, label, onPress, active) => (
+    <Pressable accessibilityLabel={label} onPress={onPress} hitSlop={10} style={styles.tool}>
+      <Ionicons name={icon} size={22} color={active ? colors.primary : colors.textMuted} />
+    </Pressable>
+  );
+
   return (
-    <Screen>
-      <Title>Editor</Title>
-    </Screen>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={[styles.bar, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
+        {tool('chevron-back', 'Back', () => navigation.goBack())}
+        <View style={{ flex: 1 }} />
+        {tool(reading ? 'create-outline' : 'eye-outline', reading ? 'Edit mode' : 'Read mode', () => setReading(!reading), reading)}
+        {tool(pinned ? 'bookmark' : 'bookmark-outline', pinned ? 'Unpin note' : 'Pin note', togglePin, pinned)}
+        {!isNew ? tool('time-outline', 'History', async () => { await api.flush(); navigation.navigate('History', { id: note.id }); }) : null}
+        {tool('share-outline', 'Share', () => Share.share({ message: body, title: deriveTitle(body) }).catch(() => {}))}
+        {!isNew ? tool('trash-outline', 'Delete', del) : null}
+      </View>
+
+      {reading ? (
+        <ScrollView contentContainerStyle={styles.page}>
+          <MarkdownView body={body} onToggle={(line) => commit(toggleTask(body, line))} />
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={[styles.page, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">
+          <TextInput
+            accessibilityLabel="Note text"
+            autoFocus={isNew}
+            multiline
+            value={body}
+            selection={selection}
+            onSelectionChange={(e) => {
+              cursor.current = e.nativeEvent.selection.start;
+              setSelection(undefined);
+            }}
+            onChangeText={onChangeText}
+            onBlur={() => api.flush()}
+            placeholder={'Start typing…\n\nTips: "- " makes a list, "[] " a checkbox, #tags organise.'}
+            placeholderTextColor={colors.textFaint}
+            textAlignVertical="top"
+            style={[styles.input, { color: colors.text, fontFamily: fonts.sans }]}
+          />
+        </ScrollView>
+      )}
+    </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  tool: { padding: 6 },
+  page: { padding: 20, width: '100%', maxWidth: 760, marginHorizontal: 'auto' },
+  input: { flex: 1, minHeight: 400, fontSize: 17, lineHeight: 26, ...Platform.select({ web: { outlineStyle: 'none' }, default: {} }) },
+});
