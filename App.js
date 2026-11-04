@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { View, Platform, StyleSheet, useWindowDimensions, Pressable, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,9 +16,11 @@ import EditorScreen from './src/screens/EditorScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { fontAssets, fonts } from './src/theme/fonts';
+import { NotesProvider, useNotes } from './src/data/NotesContext';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+const navRef = createNavigationContainerRef();
 
 const TABS = {
   Notes: { label: 'Notes', active: 'document-text', inactive: 'document-text-outline' },
@@ -129,19 +131,28 @@ function MainTabs() {
 function RootApp() {
   const [fontsLoaded] = useFonts(fontAssets);
   const { colors, isDarkMode } = useTheme();
+  const { settings } = useNotes();
+  const captured = useRef(false);
+
+  // Open-to-capture: launch straight into a blank note with the keyboard up (Settings can turn it off).
+  const onReady = () => {
+    if (captured.current || !settings?.openToCapture) return;
+    captured.current = true;
+    navRef.navigate('Editor', {});
+  };
 
   const navTheme = {
     ...DefaultTheme,
     colors: { ...DefaultTheme.colors, background: colors.bg, card: colors.surface, primary: colors.primary, text: colors.text, border: colors.border },
   };
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded || !settings) {
     return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   }
 
   return (
     <View style={[styles.webContainer, { backgroundColor: colors.bg }]}>
-      <NavigationContainer theme={navTheme}>
+      <NavigationContainer ref={navRef} theme={navTheme} onReady={onReady}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="Main" component={MainTabs} />
@@ -157,7 +168,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <RootApp />
+        <NotesProvider>
+          <RootApp />
+        </NotesProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
