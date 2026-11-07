@@ -12,7 +12,6 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F4F2EC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -50,6 +49,11 @@
       "url": "https://u.expo.dev/d9518269-9be3-4669-9492-d076a9035e6b",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F4F2EC"
     }
   }
 }
