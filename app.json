@@ -42,6 +42,14 @@
         "projectId": "d9518269-9be3-4669-9492-d076a9035e6b"
       }
     },
-    "owner": "jaykiran-kotthakota"
+    "owner": "jaykiran-kotthakota",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d9518269-9be3-4669-9492-d076a9035e6b",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

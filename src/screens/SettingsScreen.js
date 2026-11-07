@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useNotes } from '../data/NotesContext';
 import { exportAll, pickImport } from '../data/backup';
+import { describeError } from '../utils/errors';
+import UpdateCard from '../components/UpdateCard';
 import { Screen, Title, SectionLabel, Card } from '../components/ui';
 
 const say = (title, msg) => (Platform.OS === 'web' ? window.alert(`${title}\n\n${msg}`) : Alert.alert(title, msg));
@@ -29,12 +31,12 @@ export default function SettingsScreen() {
   const live = notes.filter((n) => !n.deleted);
   const chevron = <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />;
 
-  const run = (key, fn) => async () => {
+  const run = (key, fn, context) => async () => {
     setBusy(key);
     try {
       await fn();
     } catch (e) {
-      say('Something went wrong', e?.message || 'Please try again.');
+      say(`${context} didn't finish`, describeError(e, context));
     } finally {
       setBusy(null);
     }
@@ -44,7 +46,7 @@ export default function SettingsScreen() {
     const fresh = await pickImport(live);
     if (fresh.length) await importMany(fresh);
     say('Import finished', fresh.length ? `Added ${fresh.length} note${fresh.length === 1 ? '' : 's'}.` : 'No new notes found (duplicates are skipped).');
-  });
+  }, 'Import');
 
   return (
     <Screen>
@@ -52,7 +54,7 @@ export default function SettingsScreen() {
 
       <SectionLabel>Your notes are yours</SectionLabel>
       <Card>
-        <Row icon="download-outline" title={busy === 'export' ? 'Exporting…' : 'Export all notes'} subtitle={`${live.length} notes as Markdown files in a .zip`} right={chevron} onPress={run('export', () => exportAll(live))} />
+        <Row icon="download-outline" title={busy === 'export' ? 'Exporting…' : 'Export all notes'} subtitle={`${live.length} notes as Markdown files in a .zip`} right={chevron} onPress={run('export', () => exportAll(live), 'Export')} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Row icon="push-outline" title={busy === 'import' ? 'Importing…' : 'Import notes'} subtitle="A Leaf export, or any .md / .txt files" right={chevron} onPress={doImport} />
       </Card>
@@ -76,7 +78,10 @@ export default function SettingsScreen() {
         </Text>
       </Card>
 
-      <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.textFaint, textAlign: 'center', marginTop: 28 }}>
+      <SectionLabel>About & updates</SectionLabel>
+      <UpdateCard />
+
+      <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, textAlign: 'center', marginTop: 28 }}>
         Leaf · everything stays on this device
       </Text>
     </Screen>
