@@ -158,3 +158,23 @@ test('both devices edit offline: the conflict copy keeps the local text', async 
   expect(all.some((b) => b.startsWith('base B (conflict copy'))).toBe(true);
   expect(await bodies(A)).toEqual(all);
 });
+
+test('an unsent local edit survives a failed push followed by a remote edit', async () => {
+  const remote = fakeRemote();
+  const A = await device(remote);
+  const n = makeNote({ body: 'A' });
+  await A.repo.save(n);
+  await A.sync.flush();
+  A.sync.stop(); // simulate the app being offline: edit locally, push fails
+  remote.offline = true;
+  await A.repo.save({ ...n, body: 'B' });
+  const repoA = A.repo;
+  const { mergeAll } = require('../merge');
+  await repoA.mergeRemote(JSON.parse(JSON.stringify(remote.store)), (l, r) => mergeAll(l, r));
+  remote.offline = false;
+  remote.store[n.id] = { ...remote.store[n.id], body: 'C', updatedAt: new Date(Date.now() + 1000).toISOString() };
+  await repoA.mergeRemote(JSON.parse(JSON.stringify(remote.store)), (l, r) => mergeAll(l, r));
+  const all = (await repoA.all()).map((x) => x.body);
+  expect(all).toContain('C');
+  expect(all.some((b) => b.startsWith('B (conflict copy'))).toBe(true);
+});

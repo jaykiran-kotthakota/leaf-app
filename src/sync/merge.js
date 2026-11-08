@@ -25,7 +25,8 @@ const synced = (n) => ({ ...n, syncedBody: n.body });
  */
 export function mergeNote(local, remote, now = new Date()) {
   if (!local) return { note: synced(remote), conflictCopy: null };
-  if (!remote) return { note: synced(local), conflictCopy: null };
+  // Not on the server yet: the sync base is only set once a push succeeds (repo.markSynced).
+  if (!remote) return { note: local, conflictCopy: null };
 
   const lt = local.updatedAt || '';
   const rt = remote.updatedAt || '';
@@ -42,12 +43,14 @@ export function mergeNote(local, remote, now = new Date()) {
   let body;
   let updatedAt;
   let conflictCopy = null;
+  let pendingPush = false;
   if (local.body === remote.body) {
     body = remote.body;
     updatedAt = lt > rt ? lt : rt;
   } else if (localChanged && !remoteChanged) {
     body = local.body;
     updatedAt = lt;
+    pendingPush = true; // keep the old base until the push succeeds
   } else if (!localChanged) {
     body = remote.body;
     updatedAt = rt;
@@ -60,7 +63,7 @@ export function mergeNote(local, remote, now = new Date()) {
 
   const metaSrc = (local.metaUpdatedAt || '') > (remote.metaUpdatedAt || '') ? local : remote;
   const meta = Object.fromEntries(META.map((k) => [k, metaSrc[k]]));
-  const note = { ...toRemote(remote), ...meta, metaUpdatedAt: metaSrc.metaUpdatedAt, body, updatedAt, syncedBody: body };
+  const note = { ...toRemote(remote), ...meta, metaUpdatedAt: metaSrc.metaUpdatedAt, body, updatedAt, syncedBody: pendingPush ? base : body };
   if (note.metaUpdatedAt === undefined) delete note.metaUpdatedAt;
   return { note, conflictCopy };
 }
@@ -88,7 +91,7 @@ export function mergeAll(localMap, remoteMap, now = new Date(), canPush = () => 
       else merged[id] = { ...note, syncedBody: localMap[id]?.syncedBody, ...(localMap[id]?.syncError ? { syncError: localMap[id].syncError } : {}) };
     }
     if (conflictCopy) {
-      merged[conflictCopy.id] = { ...conflictCopy, syncedBody: conflictCopy.body };
+      merged[conflictCopy.id] = conflictCopy;
       conflicts.push(conflictCopy);
       if (canPush(conflictCopy, undefined, undefined)) toPush.push(toRemote(conflictCopy));
       else merged[conflictCopy.id] = conflictCopy;

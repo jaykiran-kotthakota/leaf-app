@@ -6,7 +6,7 @@ import {
 import { getServices } from './firebase';
 import { googleWebClientId } from './config';
 import { upgradeToGoogle, downgradeToAnonymous } from './google';
-import { restartCloudSync } from './index';
+import { restartCloudSync, stopCloudSync } from './index';
 import { repo } from '../data/repo';
 
 let nativeConfigured = false;
@@ -30,6 +30,7 @@ function deps() {
   return {
     auth,
     restartSync: restartCloudSync,
+    stopSync: stopCloudSync,
     clearLocal: () => repo.clearNotes(),
     api: {
       link: (user, cred) => (Platform.OS === 'web' ? linkWithPopup(user, provider) : linkWithCredential(user, cred)),

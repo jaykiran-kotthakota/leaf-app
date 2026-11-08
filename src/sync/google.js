@@ -24,8 +24,10 @@ export async function upgradeToGoogle(cred, { auth, api, restartSync }) {
 }
 
 /** Sign out of Google and continue as a new, empty anonymous user. */
-export async function downgradeToAnonymous({ api, restartSync, clearLocal }) {
+export async function downgradeToAnonymous({ api, restartSync, clearLocal, stopSync }) {
   await api.signOut();
+  // Stop the old session first so a late snapshot can't write that account's notes back.
+  stopSync?.();
   // Don't carry this account's notes into a fresh anonymous account (shared devices).
   await clearLocal?.();
   const { user } = await api.signInAnonymously();

@@ -63,3 +63,10 @@ test('signing out clears local notes before starting the new anonymous account',
   await downgradeToAnonymous({ auth: {}, api, clearLocal: async () => order.push('clear'), restartSync: async () => order.push('restart') });
   expect(order).toEqual(['signOut', 'clear', 'anon', 'restart']);
 });
+
+test('signing out stops the old sync session before clearing local notes', async () => {
+  const order = [];
+  const api = { signOut: async () => order.push('signOut'), signInAnonymously: async () => { order.push('anon'); return { user: { uid: 'anon-2' } }; } };
+  await downgradeToAnonymous({ auth: {}, api, stopSync: () => order.push('stop'), clearLocal: async () => order.push('clear'), restartSync: async () => order.push('restart') });
+  expect(order).toEqual(['signOut', 'stop', 'clear', 'anon', 'restart']);
+});

@@ -7,7 +7,7 @@ const remoteOf = (f) => { const { syncedBody, ...r } = { ...base, ...f }; return
 test('only local changed: local wins', () => {
   const { note, conflictCopy } = mergeNote({ ...base, body: 'hello world', updatedAt: '2026-11-02T00:00:00.000Z' }, remoteOf({}), now);
   expect(note.body).toBe('hello world');
-  expect(note.syncedBody).toBe('hello world');
+  expect(note.syncedBody).toBe('hello'); // set by markSynced once pushed
   expect(conflictCopy).toBeNull();
 });
 
@@ -58,9 +58,9 @@ test('tombstones: newer updatedAt wins, ties go to the tombstone', () => {
   expect(mergeNote(dead, remoteOf({ updatedAt: dead.updatedAt }), now).note.deleted).toBe(true);
 });
 
-test('one side missing: the other is taken, local-only notes get syncedBody', () => {
+test('one side missing: the other is taken; a local-only note gets no sync base until pushed', () => {
   expect(mergeNote(undefined, remoteOf({}), now).note.syncedBody).toBe('hello');
-  expect(mergeNote({ ...base, syncedBody: undefined }, undefined, now).note.syncedBody).toBe('hello');
+  expect(mergeNote({ ...base, syncedBody: undefined }, undefined, now).note.syncedBody).toBeUndefined();
 });
 
 test('mergeAll: merges both maps, pushes what the remote lacks, and adds conflict copies', () => {
@@ -78,4 +78,10 @@ test('mergeAll: merges both maps, pushes what the remote lacks, and adds conflic
   expect(pushed).toEqual(['b', conflicts[0].id].sort());
   // syncedBody is device-local bookkeeping and never leaves the phone
   toPush.forEach((n) => expect(n.syncedBody).toBeUndefined());
+});
+
+test('a local edit that still has to be pushed keeps its old sync base until the push succeeds', () => {
+  const { note } = mergeNote({ ...base, body: 'B', updatedAt: '2026-11-02T00:00:00.000Z' }, remoteOf({}), now);
+  expect(note.body).toBe('B');
+  expect(note.syncedBody).toBe('hello');
 });
