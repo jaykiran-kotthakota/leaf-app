@@ -11,7 +11,8 @@ jest.mock('../../sync/googleAuth', () => ({
   currentUser: () => (mockAccount ? { isAnonymous: false, email: mockAccount.email, displayName: mockAccount.name } : null),
   saveDisplayName: async () => {},
 }));
-jest.mock('../../data/NotesContext', () => ({ useNotes: () => ({ notes: [{ id: 'a', body: '- [ ] x' }], settings: { displayName: '' }, updateSettings: jest.fn(), cloud: {}, flush: async () => {} }) }));
+const mockUpdateSettings = jest.fn(async () => {});
+jest.mock('../../data/NotesContext', () => ({ useNotes: () => ({ notes: [{ id: 'a', body: '- [ ] x' }], settings: { displayName: '' }, updateSettings: mockUpdateSettings, cloud: {}, flush: async () => {} }) }));
 jest.mock('../../data/backup', () => ({ exportAll: jest.fn(async () => { mockOrder.push('export'); }) }));
 jest.mock('../../components/Dialog', () => ({ useDialog: () => ({ confirm: async () => mockAnswer, notify: async () => {} }) }));
 import ProfileScreen from '../ProfileScreen';
@@ -52,4 +53,14 @@ test('cancelling sign out does nothing', async () => {
   await fireEvent.press(getByText('Sign out'));
   await new Promise((r) => setTimeout(r, 10));
   expect(mockOrder).toEqual([]);
+});
+
+
+test('editing the name shows Save changes; saving stores it and confirms', async () => {
+  const { getByLabelText, getByText, queryByText } = await render(<ProfileScreen navigation={{ goBack: jest.fn() }} />);
+  expect(queryByText('Save changes')).toBeNull();
+  await fireEvent.changeText(getByLabelText('Display name'), 'Jay');
+  await fireEvent.press(getByText('Save changes'));
+  expect(mockUpdateSettings).toHaveBeenCalledWith({ displayName: 'Jay' });
+  expect(getByText('Saved')).toBeTruthy();
 });
