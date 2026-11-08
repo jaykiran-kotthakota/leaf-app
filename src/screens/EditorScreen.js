@@ -9,6 +9,8 @@ import { deriveTitle } from '../core/derive';
 import { pinAll, onEnterPin } from '../core/dates';
 import { deviceTz } from '../core/model';
 import MarkdownView from '../components/MarkdownView';
+import FormatBar from '../components/FormatBar';
+import { applyFormat } from '../core/format';
 
 function confirm(title, msg, onYes) {
   if (Platform.OS === 'web') {
@@ -32,6 +34,7 @@ export default function EditorScreen({ navigation, route }) {
   const [reading, setReading] = useState(!!id);
   const [selection, setSelection] = useState(undefined);
   const cursor = useRef(note.body.length);
+  const selEnd = useRef(note.body.length);
   const isNew = !id;
 
   useEffect(() => {
@@ -72,8 +75,21 @@ export default function EditorScreen({ navigation, route }) {
     commit(res.text);
     if (res.cursor != null) {
       cursor.current = res.cursor;
+      selEnd.current = res.cursor;
       setSelection({ start: res.cursor, end: res.cursor });
+    } else {
+      selEnd.current = cursor.current;
     }
+  };
+
+  const onFormat = (kind) => {
+    const start = Math.min(cursor.current, body.length);
+    const end = Math.min(Math.max(selEnd.current, start), body.length);
+    const res = applyFormat(body, { start, end }, kind);
+    commit(res.text);
+    cursor.current = res.selection.start;
+    selEnd.current = res.selection.end;
+    setSelection(res.selection);
   };
 
   const togglePin = () => {
@@ -110,7 +126,7 @@ export default function EditorScreen({ navigation, route }) {
         <ScrollView contentContainerStyle={[styles.page, { flexGrow: 1 }]}>
           <Pressable
             accessibilityLabel="Edit note body"
-            onPress={() => { cursor.current = body.length; setSelection({ start: body.length, end: body.length }); setReading(false); }}
+            onPress={() => { cursor.current = body.length; selEnd.current = body.length; setSelection({ start: body.length, end: body.length }); setReading(false); }}
             style={{ flexGrow: 1, minHeight: 300 }}
           >
             <MarkdownView body={body} onToggle={(line) => commit(toggleTask(body, line))} />
@@ -126,6 +142,7 @@ export default function EditorScreen({ navigation, route }) {
             selection={selection}
             onSelectionChange={(e) => {
               cursor.current = e.nativeEvent.selection.start;
+              selEnd.current = e.nativeEvent.selection.end ?? e.nativeEvent.selection.start;
               setSelection(undefined);
             }}
             onChangeText={onChangeText}
@@ -136,6 +153,11 @@ export default function EditorScreen({ navigation, route }) {
             style={[styles.input, { color: colors.text, fontFamily: fonts.sans }]}
           />
         </ScrollView>
+      )}
+      {reading ? null : (
+        <View style={{ paddingBottom: Platform.OS === 'ios' ? 0 : insets.bottom }}>
+          <FormatBar onFormat={onFormat} />
+        </View>
       )}
     </KeyboardAvoidingView>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Linking, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { formatDueToken } from '../core/dates';
@@ -8,13 +8,39 @@ const HEADING = /^(#{1,6})\s+(.*)$/;
 const TASK = /^(\s*)[-*]\s+\[( |x|X)\]\s+(.*)$/;
 const BULLET = /^(\s*)[-*]\s+(.*)$/;
 const NUMBERED = /^(\s*)(\d+)\.\s+(.*)$/;
+const QUOTE = /^(\s*)>\s?(.*)$/;
+const DIVIDER = /^\s*(-{3,}|\*{3,})\s*$/;
+const INDENT = /^(\s+)(.*)$/;
+const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+const INLINE_RE = /(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|(?<![\w])_[^_]+_(?![\w])|@\d{4}-\d{2}-\d{2} \d{2}:\d{2})/g;
 const TAG = /(^|\s)(#[\p{L}\p{N}_/-]+)/gu;
 
 function Inline({ text, style }) {
   const { colors, fonts } = useTheme();
-  // **bold** and #tags; everything else is plain text.
+  // **bold**, _italic_, ~~strike~~, `code`, [links](url), due dates and #tags; everything else is plain text.
   const parts = [];
-  text.split(/(\*\*[^*]+\*\*|@\d{4}-\d{2}-\d{2} \d{2}:\d{2})/g).forEach((chunk, i) => {
+  text.split(INLINE_RE).forEach((chunk, i) => {
+    if (!chunk) return;
+    if (/^~~[^~]+~~$/.test(chunk)) {
+      parts.push(<Text key={`s${i}`} style={{ textDecorationLine: 'line-through' }}>{chunk.slice(2, -2)}</Text>);
+      return;
+    }
+    if (/^`[^`]+`$/.test(chunk)) {
+      parts.push(<Text key={`c${i}`} style={{ fontFamily: MONO, fontSize: 15, backgroundColor: colors.surfaceAlt || colors.border }}>{chunk.slice(1, -1)}</Text>);
+      return;
+    }
+    if (/^_[^_]+_$/.test(chunk)) {
+      parts.push(<Text key={`i${i}`} style={{ fontStyle: 'italic' }}>{chunk.slice(1, -1)}</Text>);
+      return;
+    }
+    const link = chunk.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+    if (link) {
+      parts.push(
+        <Text key={`l${i}`} accessibilityRole="link" style={{ color: colors.primary, textDecorationLine: 'underline' }}
+          onPress={(e) => { e?.stopPropagation?.(); Linking.openURL(link[2]).catch(() => {}); }}>{link[1]}</Text>,
+      );
+      return;
+    }
     const due = chunk.match(/^@(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/);
     if (due) {
       parts.push(<Text key={`d${i}`} style={{ color: colors.accent, fontFamily: fonts.sansMedium, fontSize: 14 }}>{`  ⏰ ${formatDueToken(due[1], due[2])}`}</Text>);
@@ -67,6 +93,19 @@ export default function MarkdownView({ body, onToggle }) {
               <Inline text={numbered ? m[3] : m[2]} style={{ ...base, flex: 1 }} />
             </View>
           );
+        }
+        if ((m = line.match(DIVIDER))) {
+          return <View key={key} accessibilityLabel="Divider" style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 12 }} />;
+        }
+        if ((m = line.match(QUOTE))) {
+          return (
+            <View key={key} accessibilityLabel="Quote" style={{ borderLeftWidth: 3, borderLeftColor: colors.primary, paddingLeft: 12, marginLeft: m[1].length * 8, marginVertical: 2 }}>
+              <Inline text={m[2]} style={{ ...base, color: colors.textMuted }} />
+            </View>
+          );
+        }
+        if ((m = line.match(INDENT)) && m[2].trim()) {
+          return <Inline key={key} text={m[2]} style={{ ...base, paddingLeft: m[1].length * 8 }} />;
         }
         if (!line.trim()) return <View key={key} style={{ height: 12 }} />;
         return <Inline key={key} text={line} style={base} />;

@@ -47,3 +47,20 @@ test('applyChange expands "[] " at line start into a checkbox', () => {
 test('applyChange passes other edits through', () => {
   expect(applyChange('ab', 'abc', 2)).toEqual({ text: 'abc', cursor: null });
 });
+
+describe('typed shortcuts', () => {
+  test('[x] + space expands to a done checkbox', () => {
+    expect(applyChange('[x]', '[x] ', 3)).toEqual({ text: '- [x] ', cursor: 6 });
+    expect(applyChange('a\n[x]', 'a\n[x] ', 5)).toEqual({ text: 'a\n- [x] ', cursor: 8 });
+  });
+  test.each(['# ', '## ', '> ', '1. '])('"%s" at line start is kept as typed', (p) => {
+    const prev = p.slice(0, -1);
+    expect(applyChange(prev, p, prev.length)).toEqual({ text: p, cursor: null });
+  });
+  test('--- then Enter becomes a divider followed by a fresh line', () => {
+    expect(applyChange('a\n---', 'a\n---\n', 5)).toEqual({ text: 'a\n---\n', cursor: 6 });
+  });
+  test('Enter on a quote line continues the quote', () => {
+    expect(applyChange('> a', '> a\n', 3)).toEqual({ text: '> a\n> ', cursor: 6 });
+  });
+});

@@ -86,3 +86,13 @@ test('a new note pinned before typing keeps the pin on first save', async () => 
   await fireEvent.changeText(getByLabelText('Note text'), 'idea');
   expect(mockApi.edit).toHaveBeenLastCalledWith(expect.objectContaining({ body: 'idea', pinned: true }), expect.anything());
 });
+
+test('format bar shows only in edit mode and applies a format at the cursor', async () => {
+  const { getByLabelText, queryByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
+  expect(queryByLabelText('Format: Heading 1')).toBeNull();
+  await fireEvent.press(getByLabelText('Edit mode'));
+  const input = getByLabelText('Note text');
+  await fireEvent(input, 'selectionChange', { nativeEvent: { selection: { start: 0, end: 6 } } });
+  await fireEvent.press(getByLabelText('Format: Bullet list'));
+  expect(mockApi.edit).toHaveBeenLastCalledWith(expect.objectContaining({ body: '- Shop\n- [ ] milk' }), expect.anything());
+});
