@@ -18,6 +18,7 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { fontAssets, fonts } from './src/theme/fonts';
 import PillTabBar from './src/components/PillTabBar';
 import { UpdateProvider } from './src/components/UpdateProvider';
+import { DialogProvider } from './src/components/Dialog';
 import { NotesProvider, useNotes } from './src/data/NotesContext';
 
 const Stack = createNativeStackNavigator();
@@ -138,9 +139,11 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <NotesProvider>
-          <UpdateProvider appKey="leaf">
-            <RootApp />
-          </UpdateProvider>
+          <DialogProvider>
+            <UpdateProvider appKey="leaf">
+              <RootApp />
+            </UpdateProvider>
+          </DialogProvider>
         </NotesProvider>
       </ThemeProvider>
     </SafeAreaProvider>

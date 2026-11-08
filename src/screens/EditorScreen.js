@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, TextInput, Pressable, ScrollView, StyleSheet, Platform, Share, KeyboardAvoidingView, Alert } from 'react-native';
+import { View, TextInput, Pressable, ScrollView, StyleSheet, Platform, Share, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -8,22 +8,16 @@ import { applyChange, toggleTask } from '../core/edit';
 import { deriveTitle } from '../core/derive';
 import { pinAll, onEnterPin } from '../core/dates';
 import { deviceTz } from '../core/model';
+import { useDialog } from '../components/Dialog';
 import MarkdownView from '../components/MarkdownView';
 import FormatBar from '../components/FormatBar';
 import { applyFormat } from '../core/format';
-
-function confirm(title, msg, onYes) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${msg}`)) onYes();
-    return;
-  }
-  Alert.alert(title, msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onYes }]);
-}
 
 export default function EditorScreen({ navigation, route }) {
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
   const api = useNotes();
+  const dialog = useDialog();
   const id = route?.params?.id;
   // A new note gets its id up front but is only written once something is typed.
   const note = useRef(api.notes.find((n) => n.id === id) || api.newNote()).current;
@@ -98,11 +92,13 @@ export default function EditorScreen({ navigation, route }) {
     if (!isNew || body.trim()) api.patch(note.id, { pinned: !pinned });
   };
 
-  const del = () => confirm('Delete note?', 'You can still restore it from History until it syncs.', async () => {
+  const del = async () => {
+    const yes = await dialog.confirm({ title: 'Delete note?', message: 'You can still restore it from History until it syncs.', confirmLabel: 'Delete note', destructive: true });
+    if (!yes) return;
     await api.flush();
     await api.remove(note.id);
     navigation.goBack();
-  });
+  };
 
   const tool = (icon, label, onPress, active) => (
     <Pressable accessibilityLabel={label} onPress={onPress} hitSlop={10} style={styles.tool}>
@@ -119,7 +115,7 @@ export default function EditorScreen({ navigation, route }) {
         {tool(pinned ? 'bookmark' : 'bookmark-outline', pinned ? 'Unpin note' : 'Pin note', togglePin, pinned)}
         {!isNew ? tool('time-outline', 'History', async () => { await api.flush(); navigation.navigate('History', { id: note.id }); }) : null}
         {tool('share-outline', 'Share', () => Share.share({ message: body, title: deriveTitle(body) }).catch(() => {}))}
-        {!isNew ? tool('trash-outline', 'Delete', del) : null}
+        {!isNew ? tool('trash-outline', 'Delete', () => { del(); }) : null}
       </View>
 
       {reading ? (

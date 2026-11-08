@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, Switch, StyleSheet, Platform, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, Switch, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useNotes } from '../data/NotesContext';
@@ -8,7 +8,23 @@ import { describeError } from '../utils/errors';
 import UpdateCard from '../components/UpdateCard';
 import { Screen, Title, SectionLabel, Card } from '../components/ui';
 
-const say = (title, msg) => (Platform.OS === 'web' ? window.alert(`${title}\n\n${msg}`) : Alert.alert(title, msg));
+import { useDialog } from '../components/Dialog';
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// Success messages are a short toast (suite spec §8); errors use the in-app dialog.
+function Toast({ message, onDone }) {
+  const { colors, fonts } = useTheme();
+  useEffect(() => {
+    const t = setTimeout(onDone, 3000);
+    return () => clearTimeout(t);
+  }, [message]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <View accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: colors.ink }]}>
+      <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.bg }}>{message}</Text>
+    </View>
+  );
+}
 
 function Row({ icon, title, subtitle, right, onPress }) {
   const { colors, fonts } = useTheme();
@@ -28,6 +44,8 @@ export default function SettingsScreen() {
   const { colors, fonts, isDarkMode, toggleTheme } = useTheme();
   const { notes, settings, updateSettings, importMany } = useNotes();
   const [busy, setBusy] = useState(null);
+  const [toast, setToast] = useState(null);
+  const dialog = useDialog();
   const live = notes.filter((n) => !n.deleted);
   const chevron = <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />;
 
@@ -36,7 +54,7 @@ export default function SettingsScreen() {
     try {
       await fn();
     } catch (e) {
-      say(`${context} didn't finish`, describeError(e, context));
+      dialog.notify({ title: `${context} didn't finish`, message: describeError(e, context) });
     } finally {
       setBusy(null);
     }
@@ -45,16 +63,17 @@ export default function SettingsScreen() {
   const doImport = run('import', async () => {
     const fresh = await pickImport(live);
     if (fresh.length) await importMany(fresh);
-    say('Import finished', fresh.length ? `Added ${fresh.length} note${fresh.length === 1 ? '' : 's'}.` : 'No new notes found (duplicates are skipped).');
+    setToast(fresh.length ? `Added ${plural(fresh.length, 'note')}` : 'No new notes found (duplicates are skipped)');
   }, 'Import');
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen>
       <Title eyebrow="Make it yours">Settings</Title>
 
       <SectionLabel>Your notes are yours</SectionLabel>
       <Card>
-        <Row icon="download-outline" title={busy === 'export' ? 'Exporting…' : 'Export all notes'} subtitle={`${live.length} notes as Markdown files in a .zip`} right={chevron} onPress={run('export', () => exportAll(live), 'Export')} />
+        <Row icon="download-outline" title={busy === 'export' ? 'Exporting…' : 'Export all notes'} subtitle={`${live.length} notes as Markdown files in a .zip`} right={chevron} onPress={run('export', async () => { await exportAll(live); setToast(`Exported ${plural(live.length, 'note')}`); }, 'Export')} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Row icon="push-outline" title={busy === 'import' ? 'Importing…' : 'Import notes'} subtitle="A Leaf export, or any .md / .txt files" right={chevron} onPress={doImport} />
       </Card>
@@ -85,10 +104,13 @@ export default function SettingsScreen() {
         Leaf · everything stays on this device
       </Text>
     </Screen>
+    {toast ? <Toast message={toast} onDone={() => setToast(null)} /> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
   divider: { height: 1, marginVertical: 12 },
+  toast: { position: 'absolute', bottom: 110, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, maxWidth: 560 },
 });

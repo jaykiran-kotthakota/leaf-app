@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const mockNote = { id: 'n1', body: '# Shop\n- [ ] milk', pinned: false, archived: false, createdAt: 'x', updatedAt: 'x', openedAt: 'x' };
 const mockApi = {
@@ -95,4 +95,15 @@ test('format bar shows only in edit mode and applies a format at the cursor', as
   await fireEvent(input, 'selectionChange', { nativeEvent: { selection: { start: 0, end: 6 } } });
   await fireEvent.press(getByLabelText('Format: Bullet list'));
   expect(mockApi.edit).toHaveBeenLastCalledWith(expect.objectContaining({ body: '- Shop\n- [ ] milk' }), expect.anything());
+});
+
+test('delete asks with an in-app dialog, then removes the note', async () => {
+  const { DialogProvider } = require('../../components/Dialog');
+  const { getByLabelText, findByText } = await render(<DialogProvider><EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} /></DialogProvider>);
+  await fireEvent.press(getByLabelText('Delete'));
+  expect(await findByText('Delete note?')).toBeTruthy();
+  expect(mockApi.remove).not.toHaveBeenCalled();
+  await fireEvent.press(getByLabelText('Delete note'));
+  await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('n1'));
+  expect(nav.goBack).toHaveBeenCalled();
 });
