@@ -6,6 +6,7 @@ const mockNotes = { notes: [{ id: 'a', body: 'x' }], settings: {}, updateSetting
 jest.mock('../../data/NotesContext', () => ({ useNotes: () => mockNotes }));
 jest.mock('../../data/backup', () => ({ exportAll: jest.fn(async () => {}), pickImport: jest.fn() }));
 jest.mock('../../components/UpdateCard', () => () => null);
+jest.mock('../../components/AccountCard', () => () => null);
 import { exportAll, pickImport } from '../../data/backup';
 import SettingsScreen from '../SettingsScreen';
 

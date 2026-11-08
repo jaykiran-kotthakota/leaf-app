@@ -7,7 +7,8 @@ export const useDialog = () => useContext(DialogContext);
 
 /**
  * In-app replacement for Alert.alert / window.confirm (suite spec §8).
- * confirm({ title, message, confirmLabel, destructive, cancelLabel }) → Promise<boolean>
+ * confirm({ title, message, confirmLabel, destructive, cancelLabel, extraLabel? }) → Promise<boolean | 'extra'>
+ *   (Leaf extension: extraLabel adds a third text button that resolves 'extra', e.g. "Export first".)
  * notify({ title, message, actionLabel }) → Promise<void>
  */
 export function DialogProvider({ children }) {
@@ -51,6 +52,11 @@ export function DialogProvider({ children }) {
                     <Text style={{ fontFamily: fonts.sansSemi, fontSize: 15, color: colors.textMuted }}>{dialog.cancelLabel}</Text>
                   </Pressable>
                 ) : null}
+                {dialog.kind === 'confirm' && dialog.extraLabel ? (
+                  <Pressable accessibilityRole="button" onPress={() => settle('extra')} hitSlop={8} style={styles.textBtn}>
+                    <Text style={{ fontFamily: fonts.sansSemi, fontSize: 15, color: colors.primary }}>{dialog.extraLabel}</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={dialog.kind === 'confirm' ? dialog.confirmLabel : dialog.actionLabel}
@@ -71,7 +77,7 @@ export function DialogProvider({ children }) {
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', maxWidth: 360, borderRadius: 20, borderWidth: 1, padding: 20 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginTop: 20 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginTop: 20 },
   textBtn: { paddingHorizontal: 12, paddingVertical: 12 },
   fillBtn: { paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, minWidth: 88, alignItems: 'center' },
 });

@@ -53,3 +53,11 @@ test('notify resolves after OK', async () => {
   await fireEvent.press(getByText('OK'));
   await expect(p).resolves.toBeUndefined();
 });
+
+test('confirm with extraLabel resolves "extra" from the extra button (Leaf: Export first)', async () => {
+  const { getByText } = await mount();
+  let p;
+  await act(async () => { p = api.confirm({ title: 'Sign out?', message: 'x', confirmLabel: 'Sign out', extraLabel: 'Export first' }); });
+  await fireEvent.press(getByText('Export first'));
+  await expect(p).resolves.toBe('extra');
+});

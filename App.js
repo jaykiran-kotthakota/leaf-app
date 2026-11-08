@@ -14,6 +14,7 @@ import TasksScreen from './src/screens/TasksScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import EditorScreen from './src/screens/EditorScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { fontAssets, fonts } from './src/theme/fonts';
 import PillTabBar from './src/components/PillTabBar';
@@ -128,6 +129,7 @@ function RootApp() {
           <Stack.Screen name="Main" component={MainTabs} />
           <Stack.Screen name="Editor" component={EditorScreen} />
           <Stack.Screen name="History" component={HistoryScreen} options={{ presentation: 'modal' }} />
+          <Stack.Screen name="Profile" component={ProfileScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </View>

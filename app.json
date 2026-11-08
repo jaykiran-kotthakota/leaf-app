@@ -33,7 +33,8 @@
         {
           "color": "#4F6B4A"
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "scheme": "leaf",
     "extra": {

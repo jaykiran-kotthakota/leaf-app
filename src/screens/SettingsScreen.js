@@ -6,6 +6,7 @@ import { useNotes } from '../data/NotesContext';
 import { exportAll, pickImport } from '../data/backup';
 import { describeError } from '../utils/errors';
 import UpdateCard from '../components/UpdateCard';
+import AccountCard from '../components/AccountCard';
 import { Screen, Title, SectionLabel, Card } from '../components/ui';
 
 import { useDialog } from '../components/Dialog';
@@ -71,6 +72,9 @@ export default function SettingsScreen() {
     <Screen>
       <Title eyebrow="Make it yours">Settings</Title>
 
+      <SectionLabel>Account</SectionLabel>
+      <AccountCard />
+
       <SectionLabel>Your notes are yours</SectionLabel>
       <Card>
         <Row icon="download-outline" title={busy === 'export' ? 'Exporting…' : 'Export all notes'} subtitle={`${live.length} notes as Markdown files in a .zip`} right={chevron} onPress={run('export', async () => { await exportAll(live); setToast(`Exported ${plural(live.length, 'note')}`); }, 'Export')} />
@@ -101,7 +105,7 @@ export default function SettingsScreen() {
       <UpdateCard />
 
       <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, textAlign: 'center', marginTop: 28 }}>
-        Leaf · everything stays on this device
+        Leaf · works offline; sign in to sync
       </Text>
     </Screen>
     {toast ? <Toast message={toast} onDone={() => setToast(null)} /> : null}
