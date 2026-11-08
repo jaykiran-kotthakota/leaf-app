@@ -28,7 +28,8 @@ export default function EditorScreen({ navigation, route }) {
   const [body, setBody] = useState(note.body);
   const [pinned, setPinned] = useState(note.pinned);
   const pinnedRef = useRef(note.pinned);
-  const [reading, setReading] = useState(false);
+  // Existing notes open read-only; a brand-new note opens straight into editing.
+  const [reading, setReading] = useState(!!id);
   const [selection, setSelection] = useState(undefined);
   const cursor = useRef(note.body.length);
   const isNew = !id;
@@ -106,14 +107,20 @@ export default function EditorScreen({ navigation, route }) {
       </View>
 
       {reading ? (
-        <ScrollView contentContainerStyle={styles.page}>
-          <MarkdownView body={body} onToggle={(line) => commit(toggleTask(body, line))} />
+        <ScrollView contentContainerStyle={[styles.page, { flexGrow: 1 }]}>
+          <Pressable
+            accessibilityLabel="Edit note body"
+            onPress={() => { cursor.current = body.length; setSelection({ start: body.length, end: body.length }); setReading(false); }}
+            style={{ flexGrow: 1, minHeight: 300 }}
+          >
+            <MarkdownView body={body} onToggle={(line) => commit(toggleTask(body, line))} />
+          </Pressable>
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={[styles.page, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">
           <TextInput
             accessibilityLabel="Note text"
-            autoFocus={isNew}
+            autoFocus={isNew || !!selection}
             multiline
             value={body}
             selection={selection}

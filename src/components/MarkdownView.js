@@ -53,7 +53,7 @@ export default function MarkdownView({ body, onToggle }) {
         if ((m = line.match(TASK))) {
           const done = m[2] !== ' ';
           return (
-            <Pressable key={key} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={`Toggle ${m[3]}`} onPress={() => onToggle(i)} style={[styles.row, { paddingLeft: m[1].length * 8 }]}>
+            <Pressable key={key} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={`Toggle ${m[3]}`} onPress={(e) => { e?.stopPropagation?.(); onToggle(i); }} style={[styles.row, { paddingLeft: m[1].length * 8 }]}>
               <Ionicons name={done ? 'checkbox' : 'square-outline'} size={22} color={done ? colors.primary : colors.textMuted} />
               <Inline text={m[3]} style={{ ...base, flex: 1, color: done ? colors.textMuted : colors.text, textDecorationLine: done ? 'line-through' : 'none' }} />
             </Pressable>

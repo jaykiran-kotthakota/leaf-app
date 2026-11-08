@@ -12,8 +12,41 @@ import EditorScreen from '../EditorScreen';
 const nav = { goBack: jest.fn(), navigate: jest.fn(), addListener: () => () => {} };
 beforeEach(() => jest.clearAllMocks());
 
+test('an existing note opens in view mode', async () => {
+  const { queryByLabelText, getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
+  expect(queryByLabelText('Note text')).toBeNull();
+  expect(getByLabelText('Toggle milk')).toBeTruthy();
+});
+
+test('a new note opens in edit mode with autofocus', async () => {
+  const { getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: {} }} />);
+  expect(getByLabelText('Note text').props.autoFocus).toBe(true);
+});
+
+test('tapping the body in view mode switches to edit mode', async () => {
+  const { getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
+  await fireEvent.press(getByLabelText('Edit note body'));
+  expect(getByLabelText('Note text')).toBeTruthy();
+});
+
+test('tapping a checkbox toggles and stays in view mode', async () => {
+  const { getByLabelText, queryByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
+  await fireEvent.press(getByLabelText('Toggle milk'), { stopPropagation: jest.fn() });
+  expect(mockApi.edit).toHaveBeenCalledWith(expect.objectContaining({ body: '# Shop\n- [x] milk' }), expect.anything());
+  expect(queryByLabelText('Note text')).toBeNull();
+});
+
+test('the toolbar button toggles between modes', async () => {
+  const { getByLabelText, queryByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
+  await fireEvent.press(getByLabelText('Edit mode'));
+  expect(getByLabelText('Note text')).toBeTruthy();
+  await fireEvent.press(getByLabelText('Read mode'));
+  expect(queryByLabelText('Note text')).toBeNull();
+});
+
 test('typing schedules a debounced save of the note', async () => {
   const { getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
+  await fireEvent.press(getByLabelText('Edit mode'));
   await fireEvent.changeText(getByLabelText('Note text'), '# Shop\n- [ ] milk\nbread');
   expect(mockApi.edit).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1', body: '# Shop\n- [ ] milk\nbread' }), expect.anything());
 });
@@ -27,7 +60,6 @@ test('new note is not saved until something is typed', async () => {
 
 test('read mode renders tappable checkboxes that toggle the body', async () => {
   const { getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { id: 'n1' } }} />);
-  await fireEvent.press(getByLabelText('Read mode'));
   await fireEvent.press(getByLabelText('Toggle milk'));
   expect(mockApi.edit).toHaveBeenCalledWith(expect.objectContaining({ body: '# Shop\n- [x] milk' }), expect.anything());
 });
