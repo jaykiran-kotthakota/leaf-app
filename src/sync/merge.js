@@ -75,18 +75,23 @@ const sameDoc = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b)
  * Merge whole collections. `toPush` holds remote-shaped docs the server doesn't already have
  * verbatim; `conflicts` are new conflict-copy notes (also in `merged` and `toPush`).
  */
-export function mergeAll(localMap, remoteMap, now = new Date()) {
+export function mergeAll(localMap, remoteMap, now = new Date(), canPush = () => true) {
   const merged = {};
   const toPush = [];
   const conflicts = [];
   for (const id of new Set([...Object.keys(localMap), ...Object.keys(remoteMap)])) {
     const { note, conflictCopy } = mergeNote(localMap[id], remoteMap[id], now);
     merged[id] = note;
-    if (!remoteMap[id] || !sameDoc(toRemote(note), remoteMap[id])) toPush.push(toRemote(note));
+    if (!remoteMap[id] || !sameDoc(toRemote(note), remoteMap[id])) {
+      // Held back (too large, empty): keep the old sync base so the next merge still sees a local change.
+      if (canPush(note, localMap[id], remoteMap[id])) toPush.push(toRemote(note));
+      else merged[id] = { ...note, syncedBody: localMap[id]?.syncedBody, ...(localMap[id]?.syncError ? { syncError: localMap[id].syncError } : {}) };
+    }
     if (conflictCopy) {
       merged[conflictCopy.id] = { ...conflictCopy, syncedBody: conflictCopy.body };
       conflicts.push(conflictCopy);
-      toPush.push(toRemote(conflictCopy));
+      if (canPush(conflictCopy, undefined, undefined)) toPush.push(toRemote(conflictCopy));
+      else merged[conflictCopy.id] = conflictCopy;
     }
   }
   return { merged, toPush, conflicts };

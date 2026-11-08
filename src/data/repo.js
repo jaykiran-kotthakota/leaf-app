@@ -70,7 +70,7 @@ export function createRepo(storage = AsyncStorage) {
       await exclusive(async () => {
         const map = await read(NOTES, {});
         if (!map[id]) return;
-        map[id] = { ...map[id], ...fields };
+        map[id] = { ...map[id], ...fields, metaUpdatedAt: new Date().toISOString() };
         await write(NOTES, map);
       });
       emit([id]);
@@ -105,6 +105,44 @@ export function createRepo(storage = AsyncStorage) {
         await write(NOTES, map);
       });
       emit(notes.map((n) => n.id));
+    },
+    /** Merge a remote snapshot under the lock; returns the docs to push. Emits nothing (no push loop). */
+    async mergeRemote(remoteMap, mergeAll) {
+      const toPush = await exclusive(async () => {
+        const { merged, toPush: out } = mergeAll(await read(NOTES, {}), remoteMap);
+        await write(NOTES, merged);
+        return out;
+      });
+      return toPush;
+    },
+    /** After a push: record the pushed body as the sync base (only if it hasn't changed since). */
+    markSynced(docs) {
+      if (!docs.length) return Promise.resolve();
+      return exclusive(async () => {
+        const map = await read(NOTES, {});
+        docs.forEach((d) => {
+          const cur = map[d.id];
+          if (!cur || cur.body !== d.body) return;
+          const { syncError, ...rest } = cur;
+          map[d.id] = { ...rest, syncedBody: d.body };
+        });
+        await write(NOTES, map);
+      });
+    },
+    markTooLarge(ids) {
+      return exclusive(async () => {
+        const map = await read(NOTES, {});
+        ids.forEach((id) => { if (map[id]) map[id] = { ...map[id], syncError: 'too_large' }; });
+        await write(NOTES, map);
+      });
+    },
+    /** Forget every note on this device (Google sign-out on a shared device). */
+    clearNotes() {
+      return exclusive(async () => {
+        const ids = Object.keys(await read(NOTES, {}));
+        await write(NOTES, {});
+        await Promise.all(ids.map((id) => storage.removeItem?.(revKey(id))));
+      }).then(() => emit([]));
     },
     async settings() {
       return { ...DEFAULT_SETTINGS, ...(await read(SETTINGS, {})) };

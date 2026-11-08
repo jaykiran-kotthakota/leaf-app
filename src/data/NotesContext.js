@@ -5,6 +5,8 @@ import { createSaver } from './saver';
 import { makeNote, deviceTz } from '../core/model';
 import { taskAlerts, syncIfAllowed } from '../notify/tasks';
 import { adapter } from '../notify/adapter';
+import { startCloudSync, onSession, currentSession } from '../sync';
+import { syncSummary } from '../sync/status';
 
 const NotesContext = createContext(null);
 export const useNotes = () => useContext(NotesContext);
@@ -13,6 +15,9 @@ export function NotesProvider({ children }) {
   const [notes, setNotes] = useState(null); // null = still loading
   const [settings, setSettings] = useState(null);
   const saver = useRef(createSaver(repo, 400)).current;
+  // Cloud sync is optional: without Firebase config or network the app stays local-only.
+  const [cloud, setCloud] = useState(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const refresh = useCallback(async () => {
     const [all, s] = await Promise.all([repo.all(), repo.settings()]);
@@ -25,13 +30,20 @@ export function NotesProvider({ children }) {
     const off = repo.onWrite(() => refresh());
     // Never lose the last keystrokes: write the pending body as soon as the app leaves the foreground.
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active') saver.flush();
+      if (s !== 'active') saver.flush().then(() => currentSession()?.flush()).catch(() => {});
     });
     return () => {
       off();
       sub.remove();
     };
   }, [refresh, saver]);
+
+  useEffect(() => {
+    const off = onSession(setCloud);
+    setCloud(currentSession());
+    startCloudSync({ repo, onChange: () => { setLastSyncedAt(new Date().toISOString()); refresh(); } }).catch(() => {});
+    return off;
+  }, [refresh]);
 
   // Keep OS notifications in step with dated checklist items whenever notes change.
   useEffect(() => {
@@ -41,6 +53,8 @@ export function NotesProvider({ children }) {
 
   const value = useMemo(() => ({
     notes: notes || [],
+    cloud,
+    sync: syncSummary({ notes: notes || [], connected: !!cloud, lastSyncedAt }),
     loaded: notes !== null,
     settings,
     newNote: (fields) => makeNote(fields),
@@ -60,7 +74,7 @@ export function NotesProvider({ children }) {
       await repo.saveSettings(p);
       refresh();
     },
-  }), [notes, settings, saver, refresh]);
+  }), [notes, settings, saver, refresh, cloud, lastSyncedAt]);
 
   return <NotesContext.Provider value={value}>{children}</NotesContext.Provider>;
 }

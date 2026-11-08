@@ -26,6 +26,9 @@ export default function NoteRow({ note, snippet, onPress }) {
       <View style={styles.top}>
         <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.sansSemi, fontSize: 16, color: colors.text }}>{title}</Text>
         {note.pinned ? <Ionicons name="bookmark" size={14} color={colors.primary} /> : null}
+        {note.syncError === 'too_large' ? (
+          <View accessible accessibilityLabel="Too large to sync"><Ionicons name="cloud-offline-outline" size={14} color={colors.danger} /></View>
+        ) : null}
         {note.archived ? <Ionicons name="archive-outline" size={14} color={colors.textFaint} /> : null}
         <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.textFaint }}>{relativeTime(note.updatedAt)}</Text>
       </View>
