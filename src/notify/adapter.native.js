@@ -19,7 +19,7 @@ export const adapter = {
   schedule(a) {
     return Notifications.scheduleNotificationAsync({
       identifier: a.key,
-      content: { title: a.title, body: a.body, data: { noteId: a.noteId }, sound: 'default' },
+      content: { title: a.title, body: a.body, data: { noteId: a.noteId }, sound: true },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.fireAt },
     });
   },
