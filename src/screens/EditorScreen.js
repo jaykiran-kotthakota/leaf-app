@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, TextInput, Pressable, ScrollView, StyleSheet, Platform, Share, KeyboardAvoidingView } from 'react-native';
+import { View, TextInput, Pressable, ScrollView, StyleSheet, Platform, Share, KeyboardAvoidingView, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -11,6 +11,7 @@ import { deviceTz } from '../core/model';
 import { useDialog } from '../components/Dialog';
 import MarkdownView from '../components/MarkdownView';
 import FormatBar from '../components/FormatBar';
+import { keyboardGap } from '../core/keyboard';
 import { applyFormat } from '../core/format';
 
 export default function EditorScreen({ navigation, route }) {
@@ -27,6 +28,17 @@ export default function EditorScreen({ navigation, route }) {
   // Existing notes open read-only; a brand-new note opens straight into editing.
   const [reading, setReading] = useState(!!id);
   const [selection, setSelection] = useState(undefined);
+  // Android: pin FormatBar to the keyboard's top edge. Measured against our own window, so it is
+  // right whether or not the system resized the window (edge-to-edge) — never lifted twice.
+  const [windowH, setWindowH] = useState(0);
+  const [keyboardTopY, setKeyboardTopY] = useState(null);
+  useEffect(() => {
+    if (Platform.OS === 'ios') return undefined;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboardTopY(e.endCoordinates.screenY));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardTopY(null));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const barGap = Platform.OS === 'ios' ? 0 : keyboardTopY == null ? insets.bottom : keyboardGap(windowH, keyboardTopY);
   const cursor = useRef(note.body.length);
   const selEnd = useRef(note.body.length);
   const isNew = !id;
@@ -107,7 +119,12 @@ export default function EditorScreen({ navigation, route }) {
   );
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      enabled={Platform.OS === 'ios'}
+      onLayout={(e) => setWindowH(e.nativeEvent.layout.height)}
+      style={[styles.flex, { backgroundColor: colors.bg }]}
+    >
       <View style={[styles.bar, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
         {tool('chevron-back', 'Back', () => navigation.goBack())}
         <View style={{ flex: 1 }} />
@@ -151,7 +168,7 @@ export default function EditorScreen({ navigation, route }) {
         </ScrollView>
       )}
       {reading ? null : (
-        <View style={{ paddingBottom: Platform.OS === 'ios' ? 0 : insets.bottom }}>
+        <View style={{ paddingBottom: barGap }}>
           <FormatBar onFormat={onFormat} />
         </View>
       )}
@@ -160,6 +177,7 @@ export default function EditorScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   tool: { padding: 6 },
   page: { padding: 20, width: '100%', maxWidth: 760, marginHorizontal: 'auto' },

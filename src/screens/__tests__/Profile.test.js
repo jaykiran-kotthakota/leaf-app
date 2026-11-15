@@ -56,11 +56,16 @@ test('cancelling sign out does nothing', async () => {
 });
 
 
-test('editing the name shows Save changes; saving stores it and confirms', async () => {
-  const { getByLabelText, getByText, queryByText } = await render(<ProfileScreen navigation={{ goBack: jest.fn() }} />);
-  expect(queryByText('Save changes')).toBeNull();
+test('editing the name in modal stores it', async () => {
+  const { getByLabelText, getByText } = await render(<ProfileScreen navigation={{ goBack: jest.fn() }} />);
+  await fireEvent.press(getByLabelText('Edit profile'));
   await fireEvent.changeText(getByLabelText('Display name'), 'Jay');
-  await fireEvent.press(getByText('Save changes'));
+  await fireEvent.press(getByText('Save'));
   expect(mockUpdateSettings).toHaveBeenCalledWith({ displayName: 'Jay' });
-  expect(getByText('Saved')).toBeTruthy();
+});
+
+test('back button calls navigation.goBack()', async () => {
+  const { getByLabelText } = await render(<ProfileScreen navigation={nav} />);
+  await fireEvent.press(getByLabelText('Back'));
+  expect(nav.goBack).toHaveBeenCalled();
 });

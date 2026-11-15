@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { View, Platform, StyleSheet, useWindowDimensions, Pressable, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
@@ -7,6 +7,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
+import { onAuthStateChanged } from 'firebase/auth';
 
 import NotesScreen from './src/screens/NotesScreen';
 import SearchScreen from './src/screens/SearchScreen';
@@ -15,6 +16,9 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import EditorScreen from './src/screens/EditorScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import WelcomeScreen from './src/screens/WelcomeScreen';
+import LoginScreen from './src/screens/LoginScreen';
+import { getServices } from './src/sync/firebase';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { fontAssets, fonts } from './src/theme/fonts';
 import PillTabBar from './src/components/PillTabBar';
@@ -104,10 +108,21 @@ function RootApp() {
   const { colors, isDarkMode } = useTheme();
   const { settings } = useNotes();
   const captured = useRef(false);
+  const [user, setUser] = useState(undefined);
+
+  useEffect(() => {
+    const s = getServices();
+    if (!s) {
+      setUser(null);
+      return;
+    }
+    const off = onAuthStateChanged(s.auth, (u) => setUser(u));
+    return off;
+  }, []);
 
   // Open-to-capture: launch straight into a blank note with the keyboard up (Settings can turn it off).
   const onReady = () => {
-    if (captured.current || !settings?.openToCapture) return;
+    if (!user || captured.current || !settings?.openToCapture) return;
     captured.current = true;
     navRef.navigate('Editor', {});
   };
@@ -117,7 +132,7 @@ function RootApp() {
     colors: { ...DefaultTheme.colors, background: colors.bg, card: colors.surface, primary: colors.primary, text: colors.text, border: colors.border },
   };
 
-  if (!fontsLoaded || !settings) {
+  if (!fontsLoaded || !settings || user === undefined) {
     return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   }
 
@@ -125,11 +140,20 @@ function RootApp() {
     <View style={[styles.webContainer, { backgroundColor: colors.bg }]}>
       <NavigationContainer ref={navRef} theme={navTheme} onReady={onReady}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="Main" component={MainTabs} />
-          <Stack.Screen name="Editor" component={EditorScreen} />
-          <Stack.Screen name="History" component={HistoryScreen} options={{ presentation: 'modal' }} />
-          <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Navigator key={user?.uid || 'signed-out'} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          {!user ? (
+            <>
+              <Stack.Screen name="Welcome" component={WelcomeScreen} />
+              <Stack.Screen name="Login" component={LoginScreen} />
+            </>
+          ) : (
+            <>
+              <Stack.Screen name="Main" component={MainTabs} />
+              <Stack.Screen name="Editor" component={EditorScreen} />
+              <Stack.Screen name="History" component={HistoryScreen} options={{ presentation: 'modal' }} />
+              <Stack.Screen name="Profile" component={ProfileScreen} />
+            </>
+          )}
         </Stack.Navigator>
       </NavigationContainer>
     </View>
