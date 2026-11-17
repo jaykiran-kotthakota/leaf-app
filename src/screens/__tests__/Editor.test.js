@@ -107,3 +107,10 @@ test('delete asks with an in-app dialog, then removes the note', async () => {
   await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('n1'));
   expect(nav.goBack).toHaveBeenCalled();
 });
+
+test('the checklist template opens a new note in edit mode with "- [ ] "', async () => {
+  const { getByLabelText } = await render(<EditorScreen navigation={nav} route={{ params: { template: 'checklist' } }} />);
+  const input = getByLabelText('Note text');
+  expect(input.props.value).toBe('- [ ] ');
+  expect(input.props.autoFocus).toBe(true);
+});

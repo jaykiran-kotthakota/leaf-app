@@ -38,6 +38,10 @@
       [
         "react-native-android-widget",
         {
+          "fonts": [
+            "./assets/widgets/fonts/Inter_400Regular.ttf",
+            "./assets/widgets/fonts/Inter_600SemiBold.ttf"
+          ],
           "widgets": [
             {
               "name": "LeafRecent",

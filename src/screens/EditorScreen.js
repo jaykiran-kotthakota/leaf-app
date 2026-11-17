@@ -21,7 +21,9 @@ export default function EditorScreen({ navigation, route }) {
   const dialog = useDialog();
   const id = route?.params?.id;
   // A new note gets its id up front but is only written once something is typed.
-  const note = useRef(api.notes.find((n) => n.id === id) || api.newNote()).current;
+  // Widget "New checklist" (leaf://new?template=checklist) starts the body with an open task.
+  const template = route?.params?.template === 'checklist' ? { body: '- [ ] ' } : undefined;
+  const note = useRef(api.notes.find((n) => n.id === id) || api.newNote(template)).current;
   const [body, setBody] = useState(note.body);
   const [pinned, setPinned] = useState(note.pinned);
   const pinnedRef = useRef(note.pinned);

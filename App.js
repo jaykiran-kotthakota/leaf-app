@@ -25,6 +25,7 @@ import PillTabBar from './src/components/PillTabBar';
 import { UpdateProvider } from './src/components/UpdateProvider';
 import { DialogProvider } from './src/components/Dialog';
 import { NotesProvider, useNotes } from './src/data/NotesContext';
+import { linking } from './src/widgets/linking';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -124,6 +125,8 @@ function RootApp() {
   const onReady = () => {
     if (!user || captured.current || !settings?.openToCapture) return;
     captured.current = true;
+    // Launched from a widget deep link: honour it instead of the blank capture note.
+    if (navRef.getCurrentRoute()?.name !== 'Notes') return;
     navRef.navigate('Editor', {});
   };
 
@@ -138,7 +141,7 @@ function RootApp() {
 
   return (
     <View style={[styles.webContainer, { backgroundColor: colors.bg }]}>
-      <NavigationContainer ref={navRef} theme={navTheme} onReady={onReady}>
+      <NavigationContainer ref={navRef} theme={navTheme} onReady={onReady} linking={user ? linking : undefined}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
         <Stack.Navigator key={user?.uid || 'signed-out'} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           {!user ? (

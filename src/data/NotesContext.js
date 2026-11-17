@@ -7,6 +7,7 @@ import { taskAlerts, syncIfAllowed } from '../notify/tasks';
 import { adapter } from '../notify/adapter';
 import { startCloudSync, onSession, currentSession } from '../sync';
 import { syncSummary } from '../sync/status';
+import { refreshWidgets } from '../widgets/refresh';
 
 const NotesContext = createContext(null);
 export const useNotes = () => useContext(NotesContext);
@@ -27,7 +28,10 @@ export function NotesProvider({ children }) {
 
   useEffect(() => {
     refresh();
-    const off = repo.onWrite(() => refresh());
+    const off = repo.onWrite(() => {
+      refresh();
+      refreshWidgets();
+    });
     // Never lose the last keystrokes: write the pending body as soon as the app leaves the foreground.
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') saver.flush().then(() => currentSession()?.flush()).catch(() => {});
@@ -41,7 +45,7 @@ export function NotesProvider({ children }) {
   useEffect(() => {
     const off = onSession(setCloud);
     setCloud(currentSession());
-    startCloudSync({ repo, onChange: () => { setLastSyncedAt(new Date().toISOString()); refresh(); } }).catch(() => {});
+    startCloudSync({ repo, onChange: () => { setLastSyncedAt(new Date().toISOString()); refresh(); refreshWidgets(); } }).catch(() => {});
     return off;
   }, [refresh]);
 
